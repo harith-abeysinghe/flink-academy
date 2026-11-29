@@ -1,5 +1,5 @@
 FA.registerLevel({
-  id: 10, track: 'Time & reliability', icon: '📸', minutes: 30,
+  id: 10, track: 'Time & reliability', icon: '📸', minutes: 35,
   title: 'Checkpoints, savepoints & recovery',
   summary: 'Barriers, alignment, unaligned checkpoints, exactly-once vs end-to-end, savepoints, uids, restart strategies.',
   objectives: ['Explain how barriers create consistent snapshots', 'Know why backpressure slows aligned checkpoints', 'Use savepoints for upgrades and rescaling', 'Configure restart and checkpoint settings sensibly'],
@@ -7,13 +7,48 @@ FA.registerLevel({
     { title: 'How a checkpoint works', html: `
 <ol>
 <li>The JobMaster's checkpoint coordinator triggers checkpoint <i>n</i>; sources record their position (e.g. Kafka offsets) and inject <b>barrier n</b> into their output streams.</li>
-<li>Barriers flow <b>with the data</b>, never overtaking records (in aligned mode). Everything before barrier n belongs to checkpoint n.</li>
-<li>An operator with several inputs <b>aligns</b>: it waits until barrier n has arrived on <b>all</b> inputs, then snapshots its state (asynchronously) and forwards the barrier.</li>
-<li>When all sinks have acknowledged, checkpoint n is <b>complete</b>; transactional sinks then commit (two-phase commit, e.g. KafkaSink EXACTLY_ONCE).</li>
+<li>Barriers flow <b>with the data</b>, never overtaking records (in aligned mode). The state in checkpoint n reflects exactly the records that came before barrier n.</li>
+<li>An operator with several inputs <b>aligns</b>: it waits until barrier n has arrived on <b>all</b> inputs, then snapshots its state and forwards the barrier.</li>
+<li>Every task <b>acknowledges</b> to the coordinator once its snapshot is stored. When <b>all</b> tasks have acknowledged, checkpoint n is <b>complete</b>; the coordinator tells the tasks, and transactional sinks commit (two-phase commit, e.g. KafkaSink EXACTLY_ONCE).</li>
 </ol>
 ${FA.D('checkpoint-flow')}
 ${FA.W('barriers', {})}
 <p>This is a variant of the Chandy-Lamport algorithm ("asynchronous barrier snapshotting").</p>` },
+    { title: 'A barrier is a position, not a time range', html: `
+<p>It is tempting to read "checkpoint every 60 s" as "checkpoint 7 covers 12:01 to 12:02". It does not. Two different clocks are involved, and neither defines what is inside a checkpoint:</p>
+<ul>
+<li><b>When</b> a checkpoint starts is decided by a wall-clock timer on the JobManager (<code>execution.checkpointing.interval</code>). That is the only role time plays.</li>
+<li><b>What</b> it contains is decided by where the barrier sits in each stream. Barrier n carries its checkpoint ID, not a start or end time. Each source subtask inserts it after the last record it has read, so it marks a <b>position</b>: Kafka partition 0 at offset 1042, partition 1 at offset 877.</li>
+</ul>
+<p>Everything before the barrier in a stream is reflected in the snapshot; everything after it is not, and is read again from the source after a restore. Records between barrier 6 and barrier 7 are just "what happened to be read in between". Their event times can be anything: late, early or out of order.</p>
+${FA.D('barrier-cut')}
+<ul>
+<li><b>Barriers and watermarks are independent.</b> A barrier does not close windows, fire timers or move the watermark. A window that is still open when barrier 7 passes is saved as it is (its buffered records or accumulator, plus its timers) and keeps filling after the checkpoint.</li>
+<li><b>Each parallel source places its own barrier</b>, at its own offset and at a slightly different moment. Together, those positions form one <b>consistent cut</b> across the whole job: every operator's snapshot reflects exactly the records before that cut, no more and no less.</li>
+<li><b>A checkpoint is the full state, not the changes since the last one.</b> Checkpoint 7 is enough on its own to restore the job. With RocksDB <i>incremental</i> checkpoints, only new files are uploaded, but checkpoint 7 still describes the complete state (it reuses files from earlier checkpoints).</li>
+</ul>
+${FA.C('tip', 'So what does "exactly once" rely on?', 'The source offsets and the operator state are saved for the <b>same cut</b>. After a crash, Flink restores both, so state counts each record before the cut once, and the source re-reads everything after it. That pairing works no matter how out of order the event times are.')}` },
+    { title: 'Inside one checkpoint', html: `
+<p>Each task's snapshot has two phases, so processing barely stops:</p>
+<ul>
+<li><b>Synchronous</b>: when the barrier is processed, the task briefly pauses and takes a point-in-time view of its state (a copy-on-write view for HashMap, a flush and file list for RocksDB).</li>
+<li><b>Asynchronous</b>: a background thread uploads that view to checkpoint storage, while the task already processes the records after the barrier.</li>
+</ul>
+<p>What ends up in checkpoint storage, under <code>&lt;checkpoint-dir&gt;/&lt;job-id&gt;/chk-7/</code>:</p>
+<table class="t"><tr><th>Piece</th><th>Example</th></tr>
+<tr><td>Operator state</td><td>Kafka source: the split (partition) and offset per subtask</td></tr>
+<tr><td>Keyed state</td><td>ValueState, open window contents, registered timers, per key group</td></tr>
+<tr><td>Sink state</td><td>KafkaSink: the transaction that is pre-committed and waits for "checkpoint complete"</td></tr>
+<tr><td>In-flight data</td><td>Only with unaligned checkpoints: the buffered records a barrier overtook</td></tr>
+<tr><td><code>_metadata</code></td><td>Written last by the JobManager: points to all of the above. A checkpoint without it is not usable.</td></tr></table>
+<p>The settings that shape the timing (all <code>execution.checkpointing.*</code>):</p>
+<table class="t"><tr><th>Option</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>interval</code></td><td>none (disabled)</td><td>How often the coordinator <i>triggers</i> a checkpoint</td></tr>
+<tr><td><code>min-pause</code></td><td>0</td><td>Minimum gap between the end of one checkpoint and the start of the next, so a slow checkpoint does not leave the job checkpointing non-stop</td></tr>
+<tr><td><code>timeout</code></td><td>10 min</td><td>A checkpoint not complete by then is expired (failed)</td></tr>
+<tr><td><code>max-concurrent-checkpoints</code></td><td>1</td><td>If a checkpoint is still running when the timer fires, the next one waits</td></tr>
+<tr><td><code>tolerable-failed-checkpoints</code></td><td>0</td><td>How many consecutive failed checkpoints are allowed before the job fails over</td></tr></table>
+<p>So with a 60 s interval and checkpoints that take 50 s, a new checkpoint starts roughly every 60 s. If they take 90 s, the next one starts as soon as the previous one finishes (plus <code>min-pause</code>), and the real interval stretches to about 90 s.</p>` },
     { title: 'Checkpoints under backpressure', html: `
 <p>When tasks are backpressured, network buffers are full, so barriers wait behind all the queued data. Alignment can take minutes, and checkpoints time out (<code>execution.checkpointing.timeout</code>, default 10 min). The Checkpoints tab shows a long <b>alignment duration</b> and expired checkpoints.</p>
 ${FA.D('aligned-vs-unaligned')}
@@ -63,6 +98,7 @@ ${FA.C('warn', 'Assign .uid() to stateful operators', 'State in a savepoint is m
     { q: 'You removed a stateful operator. Which flag allows restoring the rest?', options: ['--skipMissingOperatorState', '--allowNonRestoredState', '--ignoreState', '-p 0'], answer: 1, explain: 'It skips state that has no matching operator.' },
     { q: 'Default of Beam\'s <code>--checkpointingInterval</code> on the FlinkRunner?', options: ['60000 ms (one minute)', '-1, meaning checkpointing is disabled', '10 s, tuned for low latency', '5 min (300000 ms)'], answer: 1, explain: 'You must set it explicitly for streaming jobs.' },
     { q: 'Best way to stop a job for an upgrade?', options: ['Kill the TaskManagers and restore from the last checkpoint', 'flink stop --savepointPath … (stop with savepoint, then restore from it)', 'flink cancel without a savepoint, then resubmit', 'Delete the checkpoint directory, then cancel the job'], answer: 1, explain: 'Stop-with-savepoint produces a consistent snapshot and finishes cleanly.' },
+    { q: 'Checkpoints are triggered every 60 s. Which records does the state in checkpoint 7 reflect?', options: ['Records with event times in the 60 s before checkpoint 7 was triggered', 'Every record that came before barrier 7 in its stream, whatever its event time', 'Only the records read since checkpoint 6, because each checkpoint stores just the changes', 'Records whose windows the watermark had closed when barrier 7 passed'], answer: 1, explain: 'Barrier 7 marks a position (offset) in each stream, not a time range. The checkpoint holds the full state as of that position, not a delta.' },
     { q: 'Default checkpoint timeout?', options: ['1 min', '10 min', '1 hour', 'no timeout'], answer: 1, explain: 'execution.checkpointing.timeout defaults to 10 minutes.' }
   ]
 });

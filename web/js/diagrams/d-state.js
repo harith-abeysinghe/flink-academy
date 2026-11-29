@@ -361,6 +361,65 @@
     }
   });
 
+  /* L10: a barrier is a position in each stream, not a time range */
+  D('barrier-cut', {
+    title: 'Barrier 7 marks a position in each stream, not a time range', h: 340,
+    build(S) {
+      const st = {};
+      const co = S.box(20, 10, 320, 52, 'Checkpoint coordinator', { sub: 'triggers every 60 s (JobManager wall clock)' });
+      const Y = [128, 238], IN = [172, 228];
+      lane(S, 20, 86, 'KAFKA PARTITION 0');
+      lane(S, 20, 196, 'KAFKA PARTITION 1');
+      const src = Y.map((y, p) => S.box(20, y - 28, 100, 56, `source[${p}]`, { sub: 'reading' }));
+      const win = S.box(610, 140, 170, 120, 'Window', { sub: 'state: 0 records' });
+      Y.forEach((y, p) => S.arrow(120, y, 608, IN[p], { via: [[562, y]] }));
+      const xs = i => 150 + i * 52;
+      const times = [['10:04', '09:58', '10:06', '10:03', '10:02', '10:01', '10:05', '10:00'], ['10:07', '10:02', '09:59', '10:06', '10:01', '10:04', '10:00', '10:03']];
+      const cut = [5, 3];            // records with index >= cut[p] were read before the barrier
+      const offs = [1042, 877];
+      const rec = times.map((row, p) => row.map((t, i) => S.token(xs(i), Y[p], t, { tone: i >= cut[p] ? 'info' : 'muted', size: 10.5, w: 46, hidden: i < cut[p] })));
+      const bar = Y.map(y => S.token(134, y, '7', { shape: 'bar', tone: 'purple', h: 36, hidden: true }));
+      const legA = S.text(150, 292, '■ read before barrier 7: their effect is in checkpoint 7', { anchor: 'start', size: 12, fill: C.info, hidden: true });
+      const legB = S.text(150, 312, '■ read after barrier 7: replayed from Kafka after a restore', { anchor: 'start', size: 12, fill: '#8b97b3', hidden: true });
+      const note = S.text(370, 36, 'no time range: 09:58 is behind barrier 7, 10:05 ahead of it', { anchor: 'start', size: 12, tone: 'warn', weight: 700, hidden: true });
+      const fin = S.text(400, 330, 'checkpoint 7 = partition 0 @ 1042 + partition 1 @ 877 + window state', { size: 12.5, tone: 'ok', weight: 700, hidden: true });
+      let n = 0;
+      const drain = (A, p, gap) => A.stagger(rec[p].slice(cut[p]).reverse(), r => A.path(r, [[562, Y[p]], [608, IN[p]]], 520).then(() => { A.hide(r); n++; S.sub(win, `state: ${n} records`); }), gap);
+      return [
+        { cap: 'Two source subtasks read two Kafka partitions and feed one window. Each chip is a record labelled with its <b>event time</b>. The coordinator starts checkpoints on a <b>wall-clock timer</b> (<code>execution.checkpointing.interval</code>, here 60 s).' },
+        { cap: 'The timer fires and the coordinator triggers checkpoint 7. Each source saves its <b>current offset</b> and puts barrier 7 into its output right there. The barrier carries the checkpoint number, not a start or end time.',
+          run: async A => {
+            await A.all(src.map(s => A.fly('trigger 7', [co.cx, co.B], [s.R - 18, s.T], { tone: 'purple', ms: 800 })));
+            src.forEach((s, p) => { S.tone(s, 'purple'); S.sub(s, 'saved: offset ' + offs[p]); });
+            await A.show(bar);
+          } },
+        { cap: 'The stream keeps flowing. Records read <b>after</b> the barrier queue up behind it; the ones read before are ahead of it. That position is all barrier 7 means.',
+          run: async A => {
+            src.forEach(s => S.tone(s, 'box'));
+            await A.all(Y.map((y, p) => A.all(
+              A.move(bar[p], (xs(cut[p] - 1) + xs(cut[p])) / 2, y, 800),
+              A.stagger(rec[p].slice(0, cut[p]).reverse(), async r => { const x = r._tx; await A.move(r, 134, y, 0); await A.show(r); await A.move(r, x, y, 900); }, 260))));
+            src.forEach((s, p) => S.sub(s, 'offset ' + (offs[p] + cut[p])));
+            await A.show(legA, legB);
+          } },
+        { cap: 'Event time plays no part. 09:58 is <b>behind</b> the barrier and 10:05 is <b>ahead</b> of it. Barrier 7 cuts each stream by position (offset), not by event time or processing time. Open windows and timers are simply part of the state it snapshots.',
+          run: async A => { const a = rec[0][1], b = rec[0][6]; S.tone(a, 'warn'); S.tone(b, 'warn'); await A.show(note); await A.all(A.blink(a, 2), A.blink(b, 2)); } },
+        { cap: 'The window processes the records ahead of the barriers. Barrier 7 from partition 1 arrives first, so the window holds that input back and waits for barrier 7 on partition 0 (<b>alignment</b>).',
+          run: async A => {
+            await A.all(drain(A, 1, 200), drain(A, 0, 420));
+            await A.path(bar[1], [[562, Y[1]], [604, IN[1]]], 700);
+            S.sub(win, `${n} records · waiting for partition 0`);
+          } },
+        { cap: 'Barrier 7 arrives on the other input. The window snapshots its state and forwards the barrier. On a restore, Flink loads this state and rewinds the sources to offsets 1042 and 877, so the grey records are read again: each one still counts exactly once.',
+          run: async A => {
+            await A.path(bar[0], [[562, Y[0]], [604, IN[0]]], 700);
+            S.tone(win, 'purple'); S.sub(win, `snapshot 7: ${n} records`);
+            await A.hide(legA, legB); await A.show(fin);
+          } }
+      ];
+    }
+  });
+
   /* L10: aligned vs unaligned under backpressure */
   D('aligned-vs-unaligned', {
     title: 'Under backpressure: aligned vs unaligned checkpoints', h: 312,
