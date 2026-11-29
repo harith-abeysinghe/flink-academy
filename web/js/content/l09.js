@@ -96,7 +96,7 @@ ${FA.C('beam', 'Beam', 'Beam has the same shapes: <code>FixedWindows</code> (tum
   ],
   refs: [['Windows', 'https://nightlies.apache.org/flink/flink-docs-release-1.20/docs/dev/datastream/operators/windows/'], ['Side outputs', 'https://nightlies.apache.org/flink/flink-docs-release-1.20/docs/dev/datastream/side_output/'], ['Beam programming guide: windowing & triggers', 'https://beam.apache.org/documentation/programming-guide/']],
   quiz: [
-    { q: 'Tumbling windows of 1 minute. An event has timestamp 10:07:42. Which window is it in?', options: ['[10:07, 10:08)', '[10:06, 10:08)', '[10:07:42, 10:08:42)', 'Every window up to 10:08'], answer: 0, explain: 'start = t − (t mod 1 min) = 10:07, end = 10:08.' },
+    { q: 'Tumbling windows of 1 minute. An event has timestamp 10:07:42. Which window is it in?', options: ['[10:07, 10:08)', '[10:06, 10:08)', '[10:07:42, 10:08:42)', 'Every window up to 10:08'], answer: 0, explain: 'start = <b><i>t</i></b> − (<b><i>t</i></b> mod 1 min) = 10:07, end = 10:08.' },
     { q: 'Sliding windows with size 10 min and slide 2 min. How many windows does each event belong to?', type: 'number', answer: 5, explain: 'size ÷ slide = 10 ÷ 2 = 5.' },
     { q: 'A 1-hour window sliding every second. How many windows does each event land in?', type: 'number', answer: 3600, explain: '3,600 s ÷ 1 s = 3,600 windows: very expensive.' },
     { q: 'Session windows with a 30 min gap. One key has events at 10:00, 10:20 and 11:00. How many sessions?', type: 'number', answer: 2, explain: '10:00 and 10:20 form [10:00, 10:50). 11:00 is after 10:50, so it opens a second session.' },

@@ -17,7 +17,7 @@ ${FA.D('event-vs-processing')}
 <p>Watermarks are easiest to explain with windows, so first, how windows are written: <b>[start, end)</b>. Both numbers are <b>points in event time</b>. They are not values inside the records, and they are not a number of records.</p>
 <ul>
 <li><b>[</b> means the start is <b>included</b>; <b>)</b> means the end is <b>excluded</b>.</li>
-<li><code>[0,5)</code> = "all events whose timestamp t satisfies 0 s ≤ t &lt; 5 s". An event at 4.999 s is in it; an event at 5.000 s belongs to the next window, <code>[5,10)</code>.</li>
+<li><code>[0,5)</code> = "all events whose timestamp <b><i>t</i></b> satisfies 0 s ≤ <b><i>t</i></b> &lt; 5 s". An event at 4.999 s is in it; an event at 5.000 s belongs to the next window, <code>[5,10)</code>.</li>
 </ul>
 ${FA.D('window-boundaries')}
 <p>In this level's diagrams, times are small numbers of <b>seconds</b> (0, 1, 2, …) to keep them readable. In a real job a timestamp is <b>epoch milliseconds</b>, so for 1-minute windows it looks like this:</p>
@@ -36,7 +36,7 @@ ${FA.D('window-boundaries')}
 ${FA.D('close-too-early')}
 <p>So Flink needs a rule for <b>how long to wait</b>, and the rule has to work without knowing the future. That rule is the watermark.</p>` },
     { title: 'What a watermark is', html: `
-<p>A <b>watermark</b> is Flink's current answer to "how far along in event time are we?". A watermark with value t means: <i>"I do not expect any more events with a timestamp ≤ t."</i> Picture it as a line on the event-time axis that only moves to the right. Windows that end left of the line are complete and fire.</p>
+<p>A <b>watermark</b> is Flink's current answer to "how far along in event time are we?". A watermark with value <b><i>t</i></b> means: <i>"I do not expect any more events with a timestamp ≤ <b><i>t</i></b>."</i> Picture it as a line on the event-time axis that only moves to the right. Windows that end left of the line are complete and fire.</p>
 ${FA.D('watermark-timeline')}
 ${FA.C('', 'An everyday comparison', 'A teacher collects postal entries for a contest that closes on Friday. Letters can take up to 2 days in the post. When a letter postmarked Sunday arrives, the teacher reasons: "Anything postmarked Friday or earlier should be here by now", and announces the results. The postmark is event time, the 2 days is the bound, and "Friday or earlier is complete" is the watermark.')}
 <p>The facts to remember:</p>
@@ -57,8 +57,8 @@ ${FA.C('tip', 'Rule of thumb', 'With bound B, window [start, end) fires as soon 
 DataStream&lt;Order&gt; orders = env.fromSource(kafkaSource, wm, "orders");</code></pre>
 <ul>
 <li><b>Timestamp assigner</b>: returns the event time in <b>epoch milliseconds</b>. Without one, the Kafka source uses the Kafka record timestamp.</li>
-<li><code>forBoundedOutOfOrderness(B)</code>: the usual choice. You promise that no event arrives more than B behind the newest one seen.</li>
-<li><code>forMonotonousTimestamps()</code>: B = 0, for data that is already strictly in order. Anything out of order becomes late.</li>
+<li><code>forBoundedOutOfOrderness(B)</code>: the usual choice. You promise that no event arrives more than <b><i>B</i></b> behind the newest one seen.</li>
+<li><code>forMonotonousTimestamps()</code>: <b><i>B</i></b> = 0, for data that is already strictly in order. Anything out of order becomes late.</li>
 <li>Watermarks are emitted <b>periodically</b>, not after every record: every <code>pipeline.auto-watermark-interval</code> (default 200 ms of wall-clock time).</li>
 </ul>
 <h4>Choosing the bound</h4>
@@ -67,7 +67,7 @@ ${FA.C('warn', 'Seconds vs milliseconds', 'If your assigner returns epoch <b>sec
     { title: 'Step by step: watermarks closing windows', html: `
 <p>Here are the moving parts together: events, a watermark that follows them, and two windows.</p>
 ${FA.D('watermark-flow')}
-<p>The same example as a table. Bound B = 2 s, windows of 5 s, and for simplicity a watermark after every event:</p>
+<p>The same example as a table. Bound <b><i>B</i></b> = 2 s, windows of 5 s, and for simplicity a watermark after every event:</p>
 <table class="t"><tr><th>#</th><th>Event timestamp</th><th>Highest seen</th><th>Watermark (max − 2 s − 0.001 s)</th><th>What happens</th></tr>
 <tr><td>1</td><td>1 s</td><td>1 s</td><td>−1.001 s</td><td>Goes into [0,5)</td></tr>
 <tr><td>2</td><td>3 s</td><td>3 s</td><td>0.999 s</td><td>Goes into [0,5)</td></tr>

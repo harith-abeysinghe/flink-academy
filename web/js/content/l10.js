@@ -80,8 +80,8 @@ ${FA.C('warn', 'Assign .uid() to stateful operators', 'State in a savepoint is m
     { title: 'Restart strategies', html: `
 <ul>
 <li><code>exponential-delay</code>: the default when checkpointing is enabled (Flink 1.19+). Delays grow between attempts, up to a max.</li>
-<li><code>fixed-delay</code>: N attempts with a fixed delay, then FAILED.</li>
-<li><code>failure-rate</code>: fail if more than N failures happen within an interval.</li>
+<li><code>fixed-delay</code>: <b><i>N</i></b> attempts with a fixed delay, then FAILED.</li>
+<li><code>failure-rate</code>: fail if more than <b><i>N</i></b> failures happen within an interval.</li>
 <li><code>none</code>: fail immediately.</li>
 </ul>
 <p><code>jobmanager.execution.failover-strategy: region</code> restarts only the affected pipelined region. In typical streaming jobs with keyBy (all-to-all), that region is the whole job.</p>

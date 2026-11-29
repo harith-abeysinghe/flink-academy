@@ -191,7 +191,7 @@
         S.tone(b, 'info');
       };
       return [
-        { cap: 'A window name is a <b>time range</b>, not a list of values and not a count. <code>[0,5)</code> means "every event whose <b>timestamp</b> t is 0 s ≤ t &lt; 5 s". The square bracket <b>[</b> includes the start; the round bracket <b>)</b> excludes the end.' },
+        { cap: 'A window name is a <b>time range</b>, not a list of values and not a count. <code>[0,5)</code> means "every event whose <b>timestamp</b> <b><i>t</i></b> is 0 s ≤ <b><i>t</i></b> &lt; 5 s". The square bracket <b>[</b> includes the start; the round bracket <b>)</b> excludes the end.' },
         { cap: 'Events with timestamps 0.0 s, 1.3 s and 4.999 s all fall in [0,5). Even 4.999 s is inside, because it is still before 5.',
           run: A => A.stagger([0.0, 1.3, 4.999], ts => ev(A, ts), 260) },
         { cap: 'An event at exactly <b>5.0 s</b> goes to [5,10), not [0,5): the end is excluded, so consecutive windows never overlap and every timestamp has exactly one tumbling window.',
@@ -271,7 +271,7 @@
       const fireT = S.text(X(100) - 6, 248, 'fires when watermark ≥ 11:30', { anchor: 'end', size: 11.5, tone: 'purple', weight: 700, hidden: true });
       const add = async (A, e) => { await A.show(e.dot); await A.show(e.g); };
       return [
-        { cap: 'Session windows have no fixed start or size. Each event of a key opens its own small window <b>[t, t + gap)</b>. With a 30 min gap, the 10:00 event opens [10:00, 10:30), which becomes a session.',
+        { cap: 'Session windows have no fixed start or size. Each event of a key opens its own small window <b>[<i>t</i>, <i>t</i> + gap)</b>. With a 30 min gap, the 10:00 event opens [10:00, 10:30), which becomes a session.',
           run: async A => { await add(A, e1); await A.show(s1.g); await span(A, s1, 10, 40); } },
         { cap: 'The 10:10 event opens [10:10, 10:40). It overlaps the session, so Flink <b>merges</b> them: the session now runs [10:00, 10:40).',
           run: async A => { await add(A, e2); await span(A, s1, 10, 50); } },
