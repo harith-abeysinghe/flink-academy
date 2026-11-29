@@ -420,6 +420,86 @@
     }
   });
 
+  /* L10: why barriers must be aligned (or the overtaken records saved) */
+  D('why-alignment', {
+    title: 'Barrier 7 arrives on input A first: four ways to react', h: 330,
+    build(S) {
+      const yA = 100, yB = 200;
+      const mode = S.text(20, 22, '', { anchor: 'start', size: 13.5, weight: 700, tone: 'purple' });
+      lane(S, 20, 62, 'INPUT A (channel from map[0])');
+      lane(S, 20, 162, 'INPUT B (channel from map[1])');
+      const qA = S.rect(40, 78, 400, 44, { tone: 'muted' }), qB = S.rect(40, 178, 400, 44, { tone: 'muted' });
+      const op = S.box(484, 108, 140, 84, 'Sum', { sub: 'state: { }' });
+      S.arrow(440, yA, 482, 132); S.arrow(440, yB, 482, 168);
+      const snap = S.box(652, 100, 140, 100, 'Snapshot 7', { sub: '(not taken)', tone: 'muted' });
+      const blocked = S.text(436, 64, 'input A blocked', { anchor: 'end', size: 11.5, weight: 700, tone: 'bad', hidden: true });
+      const verdict = S.text(400, 286, '', { size: 12.5, weight: 700 });
+      const start = { a1: [410, yA], a2: [330, yA], b1: [410, yB], b2: [365, yB], b3: [280, yB] };
+      const tk = {};
+      Object.entries(start).forEach(([k, p]) => { tk[k] = S.token(p[0], p[1], k, { tone: k[0] === 'a' ? 'info' : 'warn' }); });
+      const barA = S.token(370, yA, '7', { shape: 'bar', tone: 'purple', h: 32 });
+      const barB = S.token(320, yB, '7', { shape: 'bar', tone: 'purple', h: 32 });
+      let state = [];
+      const reset = async (A, title) => {
+        A.text(mode, title); A.text(verdict, ''); S.tone(verdict, 'box');
+        state = []; S.sub(op, 'state: { }'); S.tone(op, 'box');
+        S.label(snap, 'Snapshot 7'); S.sub(snap, '(not taken)'); S.tone(snap, 'muted');
+        S.tone(qA, 'muted'); await A.hide(blocked);
+        await A.all(Object.entries(start).map(([k, p]) => A.move(tk[k], p[0], p[1], 0).then(() => A.show(tk[k]))),
+          A.move(barA, 370, yA, 0), A.move(barB, 320, yB, 0), A.show(barA, barB));
+      };
+      const proc = async (A, k) => {
+        const y = k[0] === 'a' ? yA : yB;
+        await A.path(tk[k], [[440, y], [op.L + 14, k[0] === 'a' ? 132 : 168]], 650);
+        await A.hide(tk[k]); state.push(k); S.sub(op, 'state: ' + state.join(' '));
+      };
+      const arrive = (A, bar, y) => A.move(bar, 446, y, 600);
+      const take = (txt, tone) => { S.tone(snap, tone || 'purple'); S.sub(snap, txt); };
+      const say = (txt, tone) => { S.setText(verdict, txt); S.tone(verdict, tone); };
+      return [
+        { cap: 'A Sum operator after a keyBy reads one channel per upstream subtask, here A and B. Barrier 7 sits <b>behind a1</b> on A and <b>behind b1 and b2</b> on B, so it reaches the operator on A first. A correct snapshot 7 must contain exactly <b>a1, b1 and b2</b>.',
+          run: A => reset(A, 'The setup') },
+        { cap: '<b>Option 1, snapshot at the first barrier</b> (no Flink mode does this). b2 is not in the snapshot, yet source B saved an offset <i>after</i> b2. After a restore, B resumes behind b2: <b>b2 is lost</b>.',
+          run: async A => {
+            await reset(A, 'Option 1: snapshot as soon as the first barrier arrives');
+            await A.all(proc(A, 'a1'), proc(A, 'b1')); await arrive(A, barA, yA);
+            take('a1, b1');
+            await A.all(proc(A, 'b2'), proc(A, 'a2')); await arrive(A, barB, yB);
+            say('After a restore, input B resumes after barrier 7, so b2 is never read again: lost.', 'bad');
+          } },
+        { cap: '<b>Option 2, keep processing and snapshot at the last barrier.</b> This is <code>AT_LEAST_ONCE</code> mode. a2 came <i>after</i> barrier 7 but is already in the state. After a restore, source A re-reads a2: <b>counted twice</b>.',
+          run: async A => {
+            await reset(A, 'Option 2: never block, snapshot at the last barrier (AT_LEAST_ONCE)');
+            await A.all(proc(A, 'a1'), proc(A, 'b1')); await arrive(A, barA, yA);
+            await A.all(proc(A, 'a2'), proc(A, 'b2')); await arrive(A, barB, yB);
+            take('a1, b1,\na2, b2', 'warn');
+            say('a2 is after barrier 7 but in the snapshot. After a restore it is read again: counted twice.', 'warn');
+          } },
+        { cap: '<b>Aligned</b> (the default in <code>EXACTLY_ONCE</code> mode): once barrier 7 arrives on A, input A is <b>blocked</b>. B keeps going until its barrier arrives. Then the snapshot is exactly a1, b1, b2. The price is the time A sat waiting: <b>alignment time</b>.',
+          run: async A => {
+            await reset(A, 'Aligned: block input A until barrier 7 arrives on B');
+            await A.all(proc(A, 'a1'), proc(A, 'b1')); await arrive(A, barA, yA);
+            S.tone(qA, 'bad'); await A.show(blocked);
+            await proc(A, 'b2'); await arrive(A, barB, yB);
+            take('a1, b1, b2', 'ok');
+            S.tone(qA, 'muted'); await A.hide(blocked); await A.hide(barA, barB);
+            await A.all(proc(A, 'a2'), proc(A, 'b3'));
+            say('Exactly the records before both barriers. The price: input A waited (alignment time).', 'ok');
+          } },
+        { cap: '<b>Unaligned</b>: the snapshot is taken at the <b>first</b> barrier, and the records it overtook (b2, still queued on B) are <b>saved with the checkpoint</b>. Nothing blocks. On a restore, b2 is replayed from the checkpoint, so it counts exactly once.',
+          run: async A => {
+            await reset(A, 'Unaligned: snapshot at the first barrier, save the overtaken records');
+            await A.all(proc(A, 'a1'), proc(A, 'b1')); await arrive(A, barA, yA);
+            await A.fly('b2', start.b2, [snap.cx, snap.cy + 26], { tone: 'warn', ms: 800 });
+            take('state: a1, b1\n+ in-flight: b2', 'ok');
+            await A.hide(barA, barB);
+            await A.all(proc(A, 'a2'), proc(A, 'b2'), A.wait(300).then(() => proc(A, 'b3')));
+            say('Exactly once without waiting. The price: a bigger checkpoint (state + in-flight records).', 'ok');
+          } }
+      ];
+    }
+  });
+
   /* L10: aligned vs unaligned under backpressure */
   D('aligned-vs-unaligned', {
     title: 'Under backpressure: aligned vs unaligned checkpoints', h: 312,

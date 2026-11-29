@@ -1,8 +1,8 @@
 FA.registerLevel({
-  id: 10, track: 'Time & reliability', icon: '📸', minutes: 35,
+  id: 10, track: 'Time & reliability', icon: '📸', minutes: 45,
   title: 'Checkpoints, savepoints & recovery',
   summary: 'Barriers, alignment, unaligned checkpoints, exactly-once vs end-to-end, savepoints, uids, restart strategies.',
-  objectives: ['Explain how barriers create consistent snapshots', 'Know why backpressure slows aligned checkpoints', 'Use savepoints for upgrades and rescaling', 'Configure restart and checkpoint settings sensibly'],
+  objectives: ['Explain how barriers create consistent snapshots', 'Explain why operators align barriers, and what unaligned checkpoints store instead', 'Know why backpressure slows aligned checkpoints', 'Use savepoints for upgrades and rescaling', 'Configure restart and checkpoint settings sensibly'],
   sections: [
     { title: 'How a checkpoint works', html: `
 <ol>
@@ -12,7 +12,6 @@ FA.registerLevel({
 <li>Every task <b>acknowledges</b> to the coordinator once its snapshot is stored. When <b>all</b> tasks have acknowledged, checkpoint <b><i>n</i></b> is <b>complete</b>; the coordinator tells the tasks, and transactional sinks commit (two-phase commit, e.g. KafkaSink EXACTLY_ONCE).</li>
 </ol>
 ${FA.D('checkpoint-flow')}
-${FA.W('barriers', {})}
 <p>This is a variant of the Chandy-Lamport algorithm ("asynchronous barrier snapshotting").</p>` },
     { title: 'A barrier is a position, not a time range', html: `
 <p>It is tempting to read "checkpoint every 60 s" as "checkpoint 7 covers 12:01 to 12:02". It does not. Two different clocks are involved, and neither defines what is inside a checkpoint:</p>
@@ -49,13 +48,62 @@ ${FA.C('tip', 'So what does "exactly once" rely on?', 'The source offsets and th
 <tr><td><code>max-concurrent-checkpoints</code></td><td>1</td><td>If a checkpoint is still running when the timer fires, the next one waits</td></tr>
 <tr><td><code>tolerable-failed-checkpoints</code></td><td>0</td><td>How many consecutive failed checkpoints are allowed before the job fails over</td></tr></table>
 <p>So with a 60 s interval and checkpoints that take 50 s, a new checkpoint starts roughly every 60 s. If they take 90 s, the next one starts as soon as the previous one finishes (plus <code>min-pause</code>), and the real interval stretches to about 90 s.</p>` },
-    { title: 'Checkpoints under backpressure', html: `
-<p>When tasks are backpressured, network buffers are full, so barriers wait behind all the queued data. Alignment can take minutes, and checkpoints time out (<code>execution.checkpointing.timeout</code>, default 10 min). The Checkpoints tab shows a long <b>alignment duration</b> and expired checkpoints.</p>
-${FA.D('aligned-vs-unaligned')}
+    { title: 'Why barriers have to be aligned', html: `
+<p>Alignment is only needed when an operator reads from <b>more than one input channel</b>. That is far more common than "an operator with two inputs" sounds:</p>
 <ul>
-<li><b>Fix the bottleneck</b> first (Level 12).</li>
-<li><b>Unaligned checkpoints</b> (<code>execution.checkpointing.unaligned: true</code>): barriers overtake in-flight data, which is stored as part of the checkpoint. Checkpoint time becomes independent of backpressure, but size and I/O grow.</li>
-<li><b>Buffer debloating</b> (<code>taskmanager.network.memory.buffer-debloat.enabled</code>): keeps in-flight data small so aligned barriers move faster.</li>
+<li>After a <code>keyBy</code>, <code>rebalance</code> or <code>broadcast</code>, every downstream subtask has <b>one channel per upstream subtask</b>. A window at parallelism 4 behind a map at parallelism 4 has 4 input channels per subtask, and aligns on all 4.</li>
+<li>Joins, <code>connect</code> and <code>union</code> add channels from each input stream.</li>
+<li>Only sources and operators fed by a single FORWARD channel (one-to-one, usually chained) never align.</li>
+</ul>
+<p>Barrier <b><i>n</i></b> travels through each channel at its own speed, so it reaches the operator on one channel first. The operator now has records on the other channels that are still <i>before</i> barrier <b><i>n</i></b>, and records on the first channel that are already <i>after</i> it. The snapshot must contain the first kind and not the second. There are four ways to react, and only two are correct:</p>
+${FA.D('why-alignment')}
+<table class="t"><tr><th></th><th>Snapshot taken at</th><th>Blocks inputs?</th><th>Also saved</th><th>Result after a restore</th></tr>
+<tr><td>Snapshot at the first barrier, nothing saved</td><td>first barrier</td><td>no</td><td>nothing</td><td>records before the barrier on slower channels are <b>lost</b> (no Flink mode does this)</td></tr>
+<tr><td><code>AT_LEAST_ONCE</code> mode</td><td>last barrier</td><td>no</td><td>nothing</td><td>records after the barrier on faster channels are <b>counted twice</b></td></tr>
+<tr><td><b>Aligned</b> (<code>EXACTLY_ONCE</code>, default)</td><td>last barrier</td><td><b>yes</b>, each channel once its barrier arrived</td><td>nothing</td><td>exactly once</td></tr>
+<tr><td><b>Unaligned</b> (<code>EXACTLY_ONCE</code>)</td><td>first barrier</td><td>no</td><td>the <b>in-flight records</b> the barrier overtook</td><td>exactly once</td></tr></table>
+<p>The mode is set with <code>execution.checkpointing.mode</code> (<code>EXACTLY_ONCE</code> by default, or <code>AT_LEAST_ONCE</code>). Unaligned is a variant of exactly-once that you switch on separately.</p>` },
+    { title: 'Aligned checkpoints in detail', html: `
+<p>In aligned mode a barrier never overtakes a record. Inside one subtask with several input channels, this happens:</p>
+<ol>
+<li>Barrier <b><i>n</i></b> arrives on channel 1. The subtask <b>stops reading</b> channel 1. Records behind the barrier stay in the network buffers.</li>
+<li>It keeps processing the other channels normally, until barrier <b><i>n</i></b> arrives on each of them. Each one is blocked as soon as its barrier arrives.</li>
+<li>When the last barrier arrives, the state holds exactly the records before barrier <b><i>n</i></b>. The subtask forwards barrier <b><i>n</i></b> on <b>all</b> its outputs, takes its snapshot (the upload runs asynchronously) and unblocks every channel.</li>
+</ol>
+${FA.W('barriers', {})}
+<p>Blocking has a side effect: a blocked channel stops returning credits, so its upstream subtask fills its output buffers and is <b>backpressured</b> for the duration of the alignment. The time from the first to the last barrier is the <b>alignment duration</b>.</p>
+<p>Under backpressure it gets worse. All network buffers are full, and a barrier can only move as fast as the slow operator drains the records queued in front of it. Barriers need minutes to arrive (a long <b>start delay</b>), alignment stretches, and checkpoints expire after <code>execution.checkpointing.timeout</code> (default 10 min).</p>
+${FA.D('aligned-vs-unaligned')}` },
+    { title: 'Unaligned checkpoints in detail', html: `
+<p>Unaligned checkpoints (<code>execution.checkpointing.unaligned: true</code>; newer versions also accept <code>execution.checkpointing.unaligned.enabled</code>) remove the waiting:</p>
+<ol>
+<li>As soon as barrier <b><i>n</i></b> <b>arrives in the input buffers</b> of any channel, it jumps the queue. The subtask does not wait until it has processed the records in front of it.</li>
+<li>The subtask snapshots its state right away and puts barrier <b><i>n</i></b> at the <b>front</b> of its output buffers, so it overtakes everything queued there too. Downstream sees the barrier almost immediately.</li>
+<li>Every record the barrier jumped over becomes part of the checkpoint as <b>in-flight data</b>: the records ahead of it in the input buffers, the records it overtook in the output buffers, and records on the other channels that arrive before their own barrier <b><i>n</i></b>.</li>
+<li>Nothing is blocked. Processing goes on while the state and the in-flight data are uploaded.</li>
+</ol>
+<p>On a restore, Flink loads the state, puts the in-flight records back into the buffers and processes them <b>before</b> any new data from the sources. Each record still counts exactly once.</p>
+<table class="t"><tr><th></th><th>Aligned</th><th>Unaligned</th></tr>
+<tr><td>Checkpoint time under backpressure</td><td>grows with the backpressure (barrier waits behind full buffers)</td><td>roughly independent of backpressure</td></tr>
+<tr><td>Checkpoint size</td><td>state only</td><td>state + in-flight data (up to the content of all network buffers)</td></tr>
+<tr><td>Blocks inputs</td><td>yes, during alignment</td><td>no</td></tr>
+<tr><td>Storage I/O, restore time</td><td>lower</td><td>higher: more to write, and in-flight data to reprocess</td></tr>
+<tr><td>Savepoints</td><td colspan="2">always aligned, whichever mode the checkpoints use</td></tr></table>
+<p>Unaligned checkpoints need <code>EXACTLY_ONCE</code> mode and <code>max-concurrent-checkpoints: 1</code>.</p>
+${FA.C('tip', 'The best of both: aligned with a timeout', 'With unaligned checkpoints enabled, set <code>execution.checkpointing.aligned-checkpoint-timeout</code> (e.g. 30 s; older versions call it <code>alignment-timeout</code>). A checkpoint starts <b>aligned</b>, and only switches to unaligned on a subtask whose alignment takes longer than the timeout. With no backpressure you get small aligned checkpoints; under backpressure you still get checkpoints through. With the default of 0, every checkpoint starts unaligned.')}` },
+    { title: 'Reading the Checkpoints tab', html: `
+<p>Open a checkpoint in the <b>Checkpoints</b> tab and expand an operator: each subtask shows where the time went.</p>
+<table class="t"><tr><th>Metric</th><th>What it measures</th><th>If it is large</th></tr>
+<tr><td><b>Start Delay</b></td><td>Trigger until the first barrier reaches the subtask</td><td>Barriers queue behind full buffers: backpressure upstream</td></tr>
+<tr><td><b>Alignment Duration</b></td><td>First barrier until the last barrier (aligned only)</td><td>Channels deliver barriers at very different times: backpressure or skew</td></tr>
+<tr><td><b>Sync Duration</b></td><td>The short pause to take the point-in-time view of state</td><td>Usually milliseconds. Large values point at the subtask itself, e.g. a slow local disk for the RocksDB flush</td></tr>
+<tr><td><b>Async Duration</b></td><td>Uploading the snapshot to checkpoint storage</td><td>Large state or slow storage: consider incremental RocksDB checkpoints</td></tr>
+<tr><td><b>Processed / Persisted in-flight data</b></td><td>Bytes processed during alignment / bytes saved as in-flight data (unaligned)</td><td>Big buffers under backpressure: buffer debloating helps</td></tr></table>
+<p>What to do about slow checkpoints, in order:</p>
+<ul>
+<li><b>Fix the bottleneck</b> first (Level 12). Backpressure is the cause; long alignment is only the symptom.</li>
+<li><b>Buffer debloating</b> (<code>taskmanager.network.memory.buffer-debloat.enabled: true</code>): keeps only about 1 s of data in the network buffers, so aligned barriers have less to wait behind, and unaligned checkpoints have less in-flight data to store.</li>
+<li><b>Unaligned checkpoints</b>, ideally with an aligned-checkpoint timeout, when backpressure is expected (spikes, catch-up after downtime) and checkpoints must still complete.</li>
 </ul>` },
     { title: 'Exactly-once: what it really means', html: `
 <ul>
@@ -99,6 +147,10 @@ ${FA.C('warn', 'Assign .uid() to stateful operators', 'State in a savepoint is m
     { q: 'Default of Beam\'s <code>--checkpointingInterval</code> on the FlinkRunner?', options: ['60000 ms (one minute)', '-1, meaning checkpointing is disabled', '10 s, tuned for low latency', '5 min (300000 ms)'], answer: 1, explain: 'You must set it explicitly for streaming jobs.' },
     { q: 'Best way to stop a job for an upgrade?', options: ['Kill the TaskManagers and restore from the last checkpoint', 'flink stop --savepointPath … (stop with savepoint, then restore from it)', 'flink cancel without a savepoint, then resubmit', 'Delete the checkpoint directory, then cancel the job'], answer: 1, explain: 'Stop-with-savepoint produces a consistent snapshot and finishes cleanly.' },
     { q: 'Checkpoints are triggered every 60 s. Which records does the state in checkpoint 7 reflect?', options: ['Records with event times in the 60 s before checkpoint 7 was triggered', 'Every record that came before barrier 7 in its stream, whatever its event time', 'Only the records read since checkpoint 6, because each checkpoint stores just the changes', 'Records whose windows the watermark had closed when barrier 7 passed'], answer: 1, explain: 'Barrier 7 marks a position (offset) in each stream, not a time range. The checkpoint holds the full state as of that position, not a delta.' },
+    { q: 'A window subtask behind a <code>keyBy</code> reads from a map running at parallelism 6. On how many input channels does it align a barrier?', type: 'number', answer: 6, explain: 'After a keyBy every downstream subtask has one channel per upstream subtask, and it waits for the barrier on each of them.' },
+    { q: 'In <code>AT_LEAST_ONCE</code> mode, barrier 7 has arrived on input A but not yet on input B. What happens to the next record on A?', options: ['It waits in the network buffer until barrier 7 also arrives on input B', 'It is processed now, so after a restore it may be counted twice', 'It is dropped, because it already belongs to checkpoint 8', 'It is saved into checkpoint 7 as in-flight data'], answer: 1, explain: 'AT_LEAST_ONCE never blocks. The record after the barrier lands in the state of checkpoint 7, and after a restore the source re-reads it.' },
+    { q: 'With unaligned checkpoints, what does checkpoint 7 store besides operator state?', options: ['A copy of each Kafka partition up to the offsets saved for barrier 7', 'The in-flight records that barrier 7 overtook in the network buffers', 'Every record processed since checkpoint 6 completed, as a change log', 'Nothing else; it only skips the alignment, the content is identical'], answer: 1, explain: 'The barrier jumps over buffered records. Those records are saved with the checkpoint and processed first after a restore.' },
+    { q: 'Which setting starts each checkpoint aligned and switches to unaligned only where alignment takes too long?', options: ['execution.checkpointing.tolerable-failed-checkpoints', 'execution.checkpointing.aligned-checkpoint-timeout', 'taskmanager.network.memory.buffer-debloat.enabled', 'execution.checkpointing.min-pause'], answer: 1, explain: 'It needs unaligned checkpoints enabled. With the default of 0, checkpoints start unaligned straight away.' },
     { q: 'Default checkpoint timeout?', options: ['1 min', '10 min', '1 hour', 'no timeout'], answer: 1, explain: 'execution.checkpointing.timeout defaults to 10 minutes.' }
   ]
 });
