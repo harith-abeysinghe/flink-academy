@@ -6,10 +6,10 @@ FA.registerLevel({
   sections: [
     { title: 'How a checkpoint works', html: `
 <ol>
-<li>The JobMaster's checkpoint coordinator triggers checkpoint <i>n</i>; sources record their position (e.g. Kafka offsets) and inject <b>barrier n</b> into their output streams.</li>
-<li>Barriers flow <b>with the data</b>, never overtaking records (in aligned mode). The state in checkpoint n reflects exactly the records that came before barrier n.</li>
-<li>An operator with several inputs <b>aligns</b>: it waits until barrier n has arrived on <b>all</b> inputs, then snapshots its state and forwards the barrier.</li>
-<li>Every task <b>acknowledges</b> to the coordinator once its snapshot is stored. When <b>all</b> tasks have acknowledged, checkpoint n is <b>complete</b>; the coordinator tells the tasks, and transactional sinks commit (two-phase commit, e.g. KafkaSink EXACTLY_ONCE).</li>
+<li>The JobMaster's checkpoint coordinator triggers checkpoint <b><i>n</i></b>; sources record their position (e.g. Kafka offsets) and inject <b>barrier <i>n</i></b> into their output streams.</li>
+<li>Barriers flow <b>with the data</b>, never overtaking records (in aligned mode). The state in checkpoint <b><i>n</i></b> reflects exactly the records that came before barrier <b><i>n</i></b>.</li>
+<li>An operator with several inputs <b>aligns</b>: it waits until barrier <b><i>n</i></b> has arrived on <b>all</b> inputs, then snapshots its state and forwards the barrier.</li>
+<li>Every task <b>acknowledges</b> to the coordinator once its snapshot is stored. When <b>all</b> tasks have acknowledged, checkpoint <b><i>n</i></b> is <b>complete</b>; the coordinator tells the tasks, and transactional sinks commit (two-phase commit, e.g. KafkaSink EXACTLY_ONCE).</li>
 </ol>
 ${FA.D('checkpoint-flow')}
 ${FA.W('barriers', {})}
@@ -18,7 +18,7 @@ ${FA.W('barriers', {})}
 <p>It is tempting to read "checkpoint every 60 s" as "checkpoint 7 covers 12:01 to 12:02". It does not. Two different clocks are involved, and neither defines what is inside a checkpoint:</p>
 <ul>
 <li><b>When</b> a checkpoint starts is decided by a wall-clock timer on the JobManager (<code>execution.checkpointing.interval</code>). That is the only role time plays.</li>
-<li><b>What</b> it contains is decided by where the barrier sits in each stream. Barrier n carries its checkpoint ID, not a start or end time. Each source subtask inserts it after the last record it has read, so it marks a <b>position</b>: Kafka partition 0 at offset 1042, partition 1 at offset 877.</li>
+<li><b>What</b> it contains is decided by where the barrier sits in each stream. Barrier <b><i>n</i></b> carries its checkpoint ID, not a start or end time. Each source subtask inserts it after the last record it has read, so it marks a <b>position</b>: Kafka partition 0 at offset 1042, partition 1 at offset 877.</li>
 </ul>
 <p>Everything before the barrier in a stream is reflected in the snapshot; everything after it is not, and is read again from the source after a restore. Records between barrier 6 and barrier 7 are just "what happened to be read in between". Their event times can be anything: late, early or out of order.</p>
 ${FA.D('barrier-cut')}
@@ -80,8 +80,8 @@ ${FA.C('warn', 'Assign .uid() to stateful operators', 'State in a savepoint is m
     { title: 'Restart strategies', html: `
 <ul>
 <li><code>exponential-delay</code>: the default when checkpointing is enabled (Flink 1.19+). Delays grow between attempts, up to a max.</li>
-<li><code>fixed-delay</code>: N attempts with a fixed delay, then FAILED.</li>
-<li><code>failure-rate</code>: fail if more than N failures happen within an interval.</li>
+<li><code>fixed-delay</code>: <b><i>N</i></b> attempts with a fixed delay, then FAILED.</li>
+<li><code>failure-rate</code>: fail if more than <b><i>N</i></b> failures happen within an interval.</li>
 <li><code>none</code>: fail immediately.</li>
 </ul>
 <p><code>jobmanager.execution.failover-strategy: region</code> restarts only the affected pipelined region. In typical streaming jobs with keyBy (all-to-all), that region is the whole job.</p>

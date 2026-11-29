@@ -47,7 +47,7 @@ ${FA.D('ha-failover')}` },
 <ol>
 <li>Confirm checkpoints are healthy and stateful operators have stable <code>uid</code>s (Beam: stable transform names).</li>
 <li><code>flink stop --savepointPath …</code> (or let the operator do it).</li>
-<li>Deploy the new version/parallelism with <code>-s &lt;savepoint&gt;</code>. Keyed state is redistributed by key groups (new p ≤ max parallelism).</li>
+<li>Deploy the new version/parallelism with <code>-s &lt;savepoint&gt;</code>. Keyed state is redistributed by key groups (new <b><i>p</i></b> ≤ max parallelism).</li>
 <li>Watch: INITIALIZING time, first checkpoint success, lag catch-up, no restore errors.</li>
 <li>Keep the savepoint until the new version is proven.</li>
 </ol>
@@ -62,7 +62,7 @@ ${FA.C('warn', 'Compatibility', 'State schema changes need compatible serializer
     { q: 'Operator <code>upgradeMode: last-state</code> uses…', options: ['A new savepoint taken just before the upgrade', 'The latest completed checkpoint (located via HA metadata)', 'No state: the job starts from scratch', 'Kafka offsets only, without operator state'], answer: 1, explain: 'Fast upgrades from the last checkpoint.' },
     { q: 'Parallelism 12 and 4 slots per TaskManager in one slot sharing group. How many TMs are needed?', type: 'number', answer: 3, explain: 'ceil(12/4) = 3.' },
     { q: 'What does JobManager HA provide?', options: ['Faster checkpoints, written to two storage locations in parallel', 'JobManager failover that resumes from the latest checkpoint', 'More slots, by running a standby TaskManager per JobManager', 'Exactly-once sinks, by replicating transactions across JobManagers'], answer: 1, explain: 'Leader election + persisted job metadata.' },
-    { q: 'Safe rescale of a stateful job from p=4 to p=8 (max p 128)?', options: ['Change -p to 8 and restart the job without restoring state', 'Stop with a savepoint, then start it with -p 8 -s <savepoint> so key groups are redistributed', 'Edit the checkpoint files so they list 8 subtasks', 'Impossible: parallelism is fixed once a job has state'], answer: 1, explain: 'Key groups are redistributed on restore.' },
+    { q: 'Safe rescale of a stateful job from <b><i>p</i></b>=4 to <b><i>p</i></b>=8 (max <b><i>p</i></b> 128)?', options: ['Change -p to 8 and restart the job without restoring state', 'Stop with a savepoint, then start it with -p 8 -s <savepoint> so key groups are redistributed', 'Edit the checkpoint files so they list 8 subtasks', 'Impossible: parallelism is fixed once a job has state'], answer: 1, explain: 'Key groups are redistributed on restore.' },
     { q: 'What prevents restore after an upgrade? (select all)', type: 'multi', options: ['Changing max parallelism', 'Removing/changing operator uids without --allowNonRestoredState', 'Incompatible state serializer changes', 'Changing the job\'s display name'], answer: [0, 1, 2], explain: 'Job name does not matter for state.' },
     { q: 'Which scheduler adapts parallelism to available slots (used by reactive mode)?', options: ['default', 'adaptive', 'region', 'fair-share'], answer: 1, explain: 'jobmanager.scheduler: adaptive.' },
     { q: 'Standalone cluster, job needs more slots. What must happen?', options: ['The ResourceManager starts new TaskManagers automatically', 'You start more TaskManagers (or add slots) yourself', 'Flink silently lowers the job\'s parallelism to fit', 'Nothing: the job waits in the queue until slots free up'], answer: 1, explain: 'Standalone RM cannot provision TMs.' },

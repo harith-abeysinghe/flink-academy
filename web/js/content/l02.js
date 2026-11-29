@@ -15,7 +15,7 @@ ${FA.D('cluster-arch')}
 </ul>` },
     { title: 'Tasks, subtasks and slots', html: `
 <p>Each <b>task slot</b> is a fixed slice of a TaskManager. Slots divide <b>managed memory</b> between them; <b>there is no CPU isolation</b> between slots.</p>
-<p>Each operator runs as <b>N parallel subtasks</b> (N = its parallelism), and <b>each subtask is one thread</b>. Operators can be <b>chained</b> into one <b>task</b>, so one thread runs several operators back-to-back (Level 3).</p>
+<p>Each operator runs as <b><i>N</i> parallel subtasks</b> (<b><i>N</i></b> = its parallelism), and <b>each subtask is one thread</b>. Operators can be <b>chained</b> into one <b>task</b>, so one thread runs several operators back-to-back (Level 3).</p>
 <ul>
 <li>1 slot per TM → every subtask group runs in its own JVM (strong isolation, more overhead).</li>
 <li>Many slots per TM → subtasks share the JVM, TCP connections (multiplexed), heartbeats and data structures.</li>
