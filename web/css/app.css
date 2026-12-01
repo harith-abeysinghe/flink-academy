@@ -131,20 +131,50 @@ table.t th{color:var(--muted);font-weight:600}
 .goal.met{color:var(--ok)}.goal.unmet{color:var(--muted)}
 
 /* Mock Flink dashboard */
-.fd{background:#f0f2f5;color:#262626;border-radius:12px;overflow:hidden;border:1px solid var(--line);font-size:13px}
-.fd .fd-top{background:#001529;color:#fff;padding:8px 14px;display:flex;gap:16px;align-items:center}
-.fd .fd-body{display:grid;grid-template-columns:150px 1fr;min-height:360px}
+.fd{background:#f0f2f5;color:#262626;border-radius:12px;overflow:hidden;border:1px solid var(--line);font-size:13px;container-type:inline-size}
+.fd .fd-top{background:#001529;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.fd .fd-top .fd-ver{margin-left:auto;font-size:12px;color:#a6adb4}
+.fd .fd-body{display:grid;grid-template-columns:150px minmax(0,1fr);min-height:360px}
 .fd .fd-side{background:#001529;color:#a6adb4;padding:8px 0}
-.fd .fd-side div{padding:7px 14px;cursor:pointer}
+.fd .fd-side div{padding:8px 16px;cursor:pointer;white-space:nowrap}
+.fd .fd-side div:hover{color:#fff}
 .fd .fd-side div.on{background:#1890ff;color:#fff}
-.fd .fd-main{padding:12px;background:#fff}
-.fd .hot{outline:2px dashed #ff4d4f;outline-offset:2px;cursor:help;border-radius:4px}
-.fd .fd-tabs{display:flex;gap:2px;border-bottom:1px solid #e8e8e8;margin:8px 0}
-.fd .fd-tabs span{padding:6px 12px;cursor:pointer;color:#595959}
-.fd .fd-tabs span.on{color:#1890ff;border-bottom:2px solid #1890ff}
+.fd .fd-main{padding:14px 16px 18px;background:#fff;min-width:0}
+.fd .hot{outline:2px dashed #ff4d4f;outline-offset:2px;cursor:help;border-radius:4px;transition:background .15s,outline-color .15s}
+.fd .hot:hover{background:rgba(255,77,79,.06)}
+.fd .hot.sel{outline-style:solid;background:rgba(255,77,79,.08)}
+.fd .fd-block{margin:12px 0}
+.fd .fd-scroll{overflow-x:auto}
+.fd .fd-cards{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.fd .fd-card{border:1px solid #f0f0f0;padding:10px 12px;border-radius:6px}
+.fd .fd-jobhdr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 6px}
+.fd .fd-jobhdr .name{font-size:15px;font-weight:600}
+.fd .fd-jobhdr .meta{font-size:12px;color:#8c8c8c}
+.fd .fd-jobhdr button{margin-left:auto;background:#fff;border:1px solid #ff4d4f;color:#ff4d4f;border-radius:4px;padding:3px 10px;font-size:12px;cursor:pointer}
+.fd .fd-badge{background:#52c41a;color:#fff;padding:1px 7px;border-radius:3px;font-size:12px}
+.fd .fd-graph{background:#fafafa;border:1px solid #f0f0f0;padding:4px 0}
+.fd .fd-graph svg{display:block;width:100%;height:auto;min-width:620px;margin:0 auto}
+.fd .fd-help{display:flex;flex-wrap:wrap;gap:10px 12px;margin:14px 0 16px;font-size:12px}
+.fd .fd-help .hot{padding:3px 8px;background:#fff7f6}
+.fd .fd-panel{margin-top:16px;border:1px solid #f0f0f0;border-radius:6px;padding:10px 12px}
+.fd .fd-panel .lbl{font-size:12px;color:#8c8c8c}
+.fd .fd-tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid #e8e8e8;margin:10px 0 12px}
+.fd .fd-tabs span{padding:6px 12px;cursor:pointer;color:#595959;white-space:nowrap;margin-bottom:-1px;border-bottom:2px solid transparent}
+.fd .fd-tabs span:hover{color:#1890ff}
+.fd .fd-tabs span.on{color:#1890ff;border-bottom-color:#1890ff}
 .fd table{width:100%;border-collapse:collapse}
-.fd td,.fd th{border-bottom:1px solid #f0f0f0;padding:6px;text-align:left;font-size:12px}
-.fd-explain{background:#fffbe6;border:1px solid #ffe58f;border-radius:6px;padding:8px 10px;margin-top:10px;color:#614700;font-size:13px}
+.fd td,.fd th{border-bottom:1px solid #f0f0f0;padding:7px 8px;text-align:left;font-size:12px;white-space:nowrap}
+.fd th{background:#fafafa;font-weight:600;color:#262626;white-space:normal;vertical-align:bottom}
+.fd td:first-child{white-space:normal;min-width:120px}
+.fd tbody tr:hover td{background:#fafafa}
+.fd h4{margin:16px 0 8px}
+@container (max-width:620px){
+  .fd .fd-body{grid-template-columns:minmax(0,1fr)}
+  .fd .fd-side{display:flex;overflow-x:auto;padding:0}
+  .fd .fd-side div{padding:8px 12px}
+  .fd .fd-top .fd-ver{margin-left:0}
+}
+.fd-explain{position:sticky;bottom:12px;z-index:2;background:#fffbe6;border:1px solid #ffe58f;border-radius:6px;padding:10px 12px;margin-top:12px;color:#614700;font-size:13px;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.35)}
 
 /* Small viz */
 .viz-svg{background:#0e1422;border-radius:10px;border:1px solid var(--line);width:100%}
