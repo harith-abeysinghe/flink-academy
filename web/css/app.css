@@ -168,6 +168,7 @@ table.t th{color:var(--muted);font-weight:600}
 .fd td:first-child{white-space:normal;min-width:120px}
 .fd tbody tr:hover td{background:#fafafa}
 .fd h4{margin:16px 0 8px}
+.fd code{background:#f5f5f5;color:#c41d7f;border:1px solid #e8e8e8;padding:1px 6px;border-radius:4px}
 @container (max-width:620px){
   .fd .fd-body{grid-template-columns:minmax(0,1fr)}
   .fd .fd-side{display:flex;overflow-x:auto;padding:0}
