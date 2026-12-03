@@ -9,6 +9,11 @@ window.FA = window.FA || {};
   FA.registerWidget = function (name, fn) { FA.widgets[name] = fn; };
   FA.W = (name, cfg) => `<div data-widget="${name}" data-config='${JSON.stringify(cfg || {}).replace(/'/g, '&#39;')}'></div>`;
   FA.C = (type, title, html) => `<div class="callout ${type}"><b>${title}</b>${html}</div>`;
+  /* Static job graph in Web UI colours, for quiz questions: FA.G([['Source', 'bp'], ['Sink', 'idle']]).
+     States: idle (blue), busy (red), bp (black, backpressured). */
+  const G_LABEL = { idle: 'idle', busy: 'busy', bp: 'backpressured' };
+  FA.G = tasks => `<div class="qgraph">${tasks.map(([name, st]) =>
+    `<div class="qg-task ${st}"><b>${name}</b><span>${G_LABEL[st]}</span></div>`).join('<div class="qg-arrow">→</div>')}</div>`;
 
   /* ---------- DOM helpers ---------- */
   FA.h = function (tag, attrs, ...kids) {
