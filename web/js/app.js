@@ -6,6 +6,7 @@
   FA.route('/level/(\\d+)/quiz', (m, id) => FA.views.quiz(m, id), 'home');
   FA.route('/lab', m => FA.views.lab(m), 'lab');
   FA.route('/lab/([a-z-]+)', (m, id) => FA.views.lab(m, id), 'lab');
+  FA.route('/designer', m => FA.views.designer(m), 'designer');
   FA.route('/config', m => FA.views.config(m), 'config');
   FA.route('/cluster', m => FA.views.cluster(m), 'cluster');
   FA.route('/glossary', m => FA.views.glossary(m), 'glossary');

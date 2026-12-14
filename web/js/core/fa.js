@@ -61,7 +61,7 @@ window.FA = window.FA || {};
   const RANKS = [[0, 'Intern Streamer'], [300, 'Junior Operator'], [800, 'Stream Engineer'], [1500, 'Watermark Wrangler'], [2400, 'Checkpoint Champion'], [3400, 'Backpressure Buster'], [4500, 'Flink Architect']];
   FA.store = {
     state: null, serverAvailable: false, _t: null,
-    blank() { return { levels: {}, xp: 0, challenges: {}, labSaved: null, levelLayout: 2, updatedAt: new Date(0).toISOString() }; },
+    blank() { return { levels: {}, xp: 0, challenges: {}, labSaved: null, designer: null, levelLayout: 2, updatedAt: new Date(0).toISOString() }; },
     /* Level layout 2 split old Level 8 into 8 (watermarks) and 9 (windows), so old levels 9-15 became 10-16.
        Shift saved progress to match. Old Level 8 covered both topics, so passing it also passes the new Level 9.
        Call it on saved data before merging with blank(), which already carries the new layout. */
