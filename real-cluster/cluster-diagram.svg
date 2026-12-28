@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="374" viewBox="0 0 680 374" role="img" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Flink cluster with one JobManager, two TaskManagers and four slots</title>
+  <desc>The JobManager assigns work to both TaskManagers. Each TaskManager has two slots. Job A, at parallelism 2, fills one slot on each TaskManager and leaves two slots free.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1 L8 5 L1 9" fill="none" stroke="#5E5E5E" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="679" height="373" rx="12" fill="#FFFFFF" stroke="#D1D1D1"/>
+
+  <g text-anchor="middle">
+    <rect x="220" y="40" width="240" height="56" rx="8" fill="#EEEDFE" stroke="#534AB7"/>
+    <text x="340" y="64" font-size="14" font-weight="600" fill="#3C3489">JobManager</text>
+    <text x="340" y="83" font-size="12" fill="#534AB7">Plans and assigns work</text>
+  </g>
+
+  <g fill="none" stroke="#5E5E5E" stroke-width="1.5">
+    <path d="M280 96 V123 H185 V147" marker-end="url(#arrow)"/>
+    <path d="M400 96 V123 H495 V147" marker-end="url(#arrow)"/>
+  </g>
+
+  <rect x="40" y="150" width="290" height="184" rx="12" fill="#EFEFEF" stroke="#5E5E5E"/>
+  <text x="60" y="179" font-size="14" font-weight="600" fill="#2C2C2C">TaskManager 1</text>
+  <text x="60" y="198" font-size="12" fill="#5E5E5E">Runs the work</text>
+  <rect x="350" y="150" width="290" height="184" rx="12" fill="#EFEFEF" stroke="#5E5E5E"/>
+  <text x="370" y="179" font-size="14" font-weight="600" fill="#2C2C2C">TaskManager 2</text>
+  <text x="370" y="198" font-size="12" fill="#5E5E5E">Runs the work</text>
+
+  <g text-anchor="middle">
+    <rect x="60" y="212" width="117" height="100" rx="8" fill="#E1F5EE" stroke="#0F6E56"/>
+    <text x="118.5" y="257" font-size="14" font-weight="600" fill="#085041">Slot 1</text>
+    <text x="118.5" y="278" font-size="12" fill="#0F6E56">Job A, copy 1</text>
+    <rect x="193" y="212" width="117" height="100" rx="8" fill="#FFFFFF" stroke="#878787" stroke-dasharray="4 4"/>
+    <text x="251.5" y="257" font-size="14" font-weight="600" fill="#444444">Slot 2</text>
+    <text x="251.5" y="278" font-size="12" fill="#5E5E5E">Free</text>
+    <rect x="370" y="212" width="117" height="100" rx="8" fill="#E1F5EE" stroke="#0F6E56"/>
+    <text x="428.5" y="257" font-size="14" font-weight="600" fill="#085041">Slot 1</text>
+    <text x="428.5" y="278" font-size="12" fill="#0F6E56">Job A, copy 2</text>
+    <rect x="503" y="212" width="117" height="100" rx="8" fill="#FFFFFF" stroke="#878787" stroke-dasharray="4 4"/>
+    <text x="561.5" y="257" font-size="14" font-weight="600" fill="#444444">Slot 2</text>
+    <text x="561.5" y="278" font-size="12" fill="#5E5E5E">Free</text>
+  </g>
+</svg>

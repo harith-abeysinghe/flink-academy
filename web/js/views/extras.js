@@ -95,7 +95,9 @@ docker compose start taskmanager-2</code></pre>
     <h2>6. Change cluster config</h2>
     <p>Edit <code>FLINK_PROPERTIES</code> in <code>docker-compose.yml</code> (e.g. <code>taskmanager.numberOfTaskSlots: 4</code>), then <code>docker compose up -d --force-recreate</code>. Check <b>Job Manager → Configuration</b> to confirm the effective value and <b>Task Managers → (a TM) → Metrics</b> for the memory model.</p>
     <h2>7. Run a Beam pipeline on it</h2>
-    <p>The Flink runner minor version must match the cluster. The compose file uses Flink <b>1.20</b>, so use <code>beam-runners-flink-1.20</code> (Beam ≥ 2.70). With Maven + JDK 17 installed:</p>
+    <p>The Flink runner minor version must match the cluster. The compose file uses Flink <b>1.20</b>, so use <code>beam-runners-flink-1.20</code> (Beam ≥ 2.70). You can build the JAR with <b>Maven or Gradle</b>: Flink only needs a JAR that contains your code and its dependencies. Pick one.</p>
+    <h3>Option A: Maven</h3>
+    <p>This uses Beam's ready-made WordCount project. With Maven + JDK 17 installed:</p>
     <pre><code>mvn archetype:generate -DarchetypeGroupId=org.apache.beam -DarchetypeArtifactId=beam-sdks-java-maven-archetypes-examples ^
     -DarchetypeVersion=2.70.0 -DgroupId=org.example -DartifactId=word-count-beam -Dversion="0.1" -Dpackage=org.apache.beam.examples -DinteractiveMode=false
 cd word-count-beam
@@ -103,7 +105,71 @@ cd word-count-beam
 mvn package -Pflink-runner -DskipTests
 docker cp target\\word-count-beam-bundled-0.1.jar flink-jobmanager:/tmp/beam.jar
 docker compose exec jobmanager ./bin/flink run -c org.apache.beam.examples.WordCount /tmp/beam.jar --runner=FlinkRunner --inputFile=/opt/flink/README.txt --output=/tmp/counts</code></pre>
-    <p>In the UI, see how Beam transform names (e.g. <code>ReadLines</code>, <code>CountWords/…</code>, <code>WriteCounts</code>) become Flink tasks and where GroupByKey creates a HASH edge. (Exact archetype names can differ between Beam versions; check <code>pom.xml</code>.)</p>
+    <h3>Option B: Gradle</h3>
+    <p>Beam has no ready-made Gradle project for Flink, so you add two files yourself. In IntelliJ, create a new Java project with <b>Gradle</b> and the <b>Groovy</b> DSL (this also creates <code>gradlew</code>). Use JDK 17 or newer. Replace <code>build.gradle</code> with:</p>
+    <pre><code>plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '9.0.0'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.apache.beam:beam-sdks-java-core:2.70.0'
+    implementation 'org.apache.beam:beam-runners-flink-1.20:2.70.0'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17              // the cluster runs Java 17
+}
+
+shadowJar {
+    archiveFileName = 'word-count.jar'
+    mergeServiceFiles()               // Beam needs this to find its plugins
+    zip64 = true
+}</code></pre>
+    <p>Create <code>src/main/java/org/example/WordCount.java</code>:</p>
+    <pre><code>package org.example;
+
+import java.util.Arrays;
+import org.apache.beam.sdk.Pipeline;
+import org.apache.beam.sdk.io.TextIO;
+import org.apache.beam.sdk.options.*;
+import org.apache.beam.sdk.transforms.*;
+import org.apache.beam.sdk.values.TypeDescriptors;
+
+public class WordCount {
+    public interface Options extends PipelineOptions {
+        @Validation.Required String getInputFile();
+        void setInputFile(String value);
+        @Validation.Required String getOutput();
+        void setOutput(String value);
+    }
+
+    public static void main(String[] args) {
+        Options options = PipelineOptionsFactory.fromArgs(args).withValidation().as(Options.class);
+        Pipeline p = Pipeline.create(options);
+        p.apply("ReadLines", TextIO.read().from(options.getInputFile()))
+         .apply("SplitWords", FlatMapElements.into(TypeDescriptors.strings())
+             .via((String line) -&gt; Arrays.asList(line.split("[^\\\\p{L}]+"))))
+         .apply("DropEmpty", Filter.by((String word) -&gt; !word.isEmpty()))
+         .apply("CountWords", Count.perElement())
+         .apply("Format", MapElements.into(TypeDescriptors.strings())
+             .via(kv -&gt; kv.getKey() + ": " + kv.getValue()))
+         .apply("WriteCounts", TextIO.write().to(options.getOutput()));
+        p.run().waitUntilFinish();
+    }
+}</code></pre>
+    <p>Build the JAR and copy it to the cluster, from the Gradle project folder:</p>
+    <pre><code>.\\gradlew shadowJar
+docker cp build\\libs\\word-count.jar flink-jobmanager:/tmp/word-count.jar</code></pre>
+    <p>Then run it and look at the result, from the <code>real-cluster</code> folder:</p>
+    <pre><code>docker compose exec jobmanager ./bin/flink run -c org.example.WordCount /tmp/word-count.jar --runner=FlinkRunner --inputFile=/opt/flink/README.txt --output=/tmp/counts
+docker compose exec jobmanager bash -c "head /tmp/counts*"</code></pre>
+    <h3>What to look for</h3>
+    <p>In the UI, see how Beam transform names (e.g. <code>ReadLines</code>, <code>CountWords/…</code>, <code>WriteCounts</code>) become Flink tasks and where GroupByKey creates a HASH edge. (Exact Maven archetype names can differ between Beam versions; check <code>pom.xml</code>.)</p>
     <h2>8. Stop everything</h2>
     <pre><code>docker compose down</code></pre>`;
     main.appendChild(c);
