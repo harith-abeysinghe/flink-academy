@@ -98,12 +98,12 @@ window.FA = window.FA || {};
     save() {
       this.state.updatedAt = new Date().toISOString();
       this._writeLocal();
+      FA.renderSideStats && FA.renderSideStats();
       if (!this.serverAvailable) return;
       clearTimeout(this._t);
       this._t = setTimeout(() => {
         fetch('/api/progress', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: this.state }) }).catch(() => {});
       }, 400);
-      FA.renderSideStats && FA.renderSideStats();
     },
     lvl(id) { return this.state.levels[id] || (this.state.levels[id] = { read: false, best: 0, passed: false, attempts: 0 }); },
     isUnlocked(id) {
