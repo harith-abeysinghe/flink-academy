@@ -52,6 +52,11 @@ real-cluster/           docker-compose for a real Flink cluster
 
 Changes to `web/` on `main` are published to the live site by `.github/workflows/pages.yml`. Only that folder is published.
 
+## Licence
+
+* **Lessons:** the lesson and quiz text, the diagrams and the screenshot are under [CC BY 4.0](LICENSE-CC-BY-4.0). You may share and change them, also commercially, if you credit Harith Abeysinghe, link to this repository and the licence, and say what you changed. They are in `web/js/content/`, `web/js/diagrams/d-*.js`, `real-cluster/cluster-diagram.svg` and `docs/`.
+* **Code:** everything else, including the code examples inside the lessons, is under the [MIT licence](LICENSE).
+
 ## Trademarks
 
 This is an independent project. It is not affiliated with or endorsed by the Apache Software Foundation. Apache Flink, Flink, Apache Beam and Beam are trademarks of the Apache Software Foundation.
