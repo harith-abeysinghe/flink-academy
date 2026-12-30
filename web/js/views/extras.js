@@ -69,9 +69,10 @@ rest:
   FA.views.cluster = function (main) {
     const c = h('div', { class: 'container lesson' });
     c.innerHTML = `<h1>🐳 Real Cluster Lab (optional)</h1>
-    <div class="callout tip"><b>Why</b>The simulator teaches the rules; this lab lets you see the <b>real</b> Flink dashboard at <a href="http://localhost:8081" target="_blank">http://localhost:8081</a>. It needs Docker Desktop. The files are in the <code>real-cluster</code> folder next to this app.</div>
+    <div class="callout tip"><b>Why</b>The simulator teaches the rules; this lab lets you see the <b>real</b> Flink dashboard at <a href="http://localhost:8081" target="_blank">http://localhost:8081</a>. It needs Docker Desktop. The files are in the <a href="https://github.com/harith-abeysinghe/flink-academy/tree/main/real-cluster" target="_blank" rel="noopener"><code>real-cluster</code></a> folder of the GitHub repository.</div>
     <h2>1. Start the cluster</h2>
-    <pre><code>cd D:\\Personal\\Claude\\flink-academy\\real-cluster
+    <pre><code>git clone https://github.com/harith-abeysinghe/flink-academy.git
+cd flink-academy/real-cluster
 docker compose up -d
 docker compose ps        # 1 jobmanager + 2 taskmanagers (2 slots each = 4 slots)</code></pre>
     <p>Open <a href="http://localhost:8081" target="_blank">localhost:8081</a> → Overview should show <b>Total Task Slots: 4</b> and <b>Task Managers: 2</b>.</p>
