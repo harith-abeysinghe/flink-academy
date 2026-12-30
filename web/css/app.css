@@ -193,7 +193,23 @@ table.t th{color:var(--muted);font-weight:600}
 .cfg-item{border-bottom:1px solid var(--line);padding:10px 0}
 .cfg-item .k{font-family:Consolas,monospace;color:#ffb3c1}
 .search{width:100%;padding:10px 12px;font-size:15px}
-@media (max-width:900px){.layout{grid-template-columns:1fr}.sidebar{display:none}.lab,.grid2,.lesson-wrap{grid-template-columns:1fr}.toc{display:none}}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.lab,.grid2,.lesson-wrap{grid-template-columns:1fr}.toc{display:none}}
+
+/* Small screens: the side menu becomes a top bar with a Menu button, and wide content stays inside the page */
+.menu-btn{display:none}
+@media (max-width:900px){
+  .layout{grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+  .sidebar{border-right:none;border-bottom:1px solid var(--line);padding:10px 12px;max-height:100vh}
+  .sidebar .brand{margin-bottom:0}
+  .sidebar .menu-btn{display:inline-flex;margin-left:auto}
+  .sidebar:not(.open) .nav,.sidebar:not(.open) .side-stats{display:none}
+  .sidebar.open .nav{margin:12px 0}
+  .main{overflow-wrap:break-word}
+  .opt{overflow-wrap:anywhere}
+  .main table.t{display:block;overflow-x:auto}
+  .main select,.main label.f{max-width:100%}
+  .lesson-head{flex-wrap:wrap;margin-bottom:12px}
+}
 
 /* Animated lesson diagrams */
 .dg-stage{background:#0e1422;border:1px solid var(--line);border-radius:10px;overflow:hidden}

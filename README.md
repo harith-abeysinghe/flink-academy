@@ -12,7 +12,7 @@ A free, interactive course on Apache Flink, and on running Apache Beam pipelines
 * People who run Beam pipelines on Flink and need to read the Flink dashboard.
 * Anyone who has to explain or fix backpressure, checkpoints, watermarks or slow jobs.
 
-It helps if you can read simple Java. You do not need to install anything or create an account. Your progress is saved only in your own browser; use **Progress → Export** to back it up. A computer screen works best: on a phone, the side menu is hidden.
+It helps if you can read simple Java. You do not need to install anything or create an account. Your progress is saved only in your own browser; use **Progress → Export** to back it up. A computer screen works best. On a phone, open the side menu with the **Menu** button at the top.
 
 ## Found a mistake?
 
