@@ -16,6 +16,8 @@
       h('div', { class: 'row' },
         firstOpen ? h('a', { class: 'btn primary', href: `#/level/${firstOpen.id}` }, `▶ Continue: Level ${firstOpen.id}`) : h('span', { class: 'pill ok' }, '🏆 All levels complete'),
         h('a', { class: 'btn', href: '#/lab' }, '🧪 Pipeline Lab'))));
+    /* shown on small screens only, see .small-note in app.css */
+    c.appendChild(h('div', { class: 'callout small-note', html: '<b>💻 Best viewed on a computer</b>The diagrams, labs and dashboard are made for a wide screen. You can use the site on a phone, but we recommend opening it on a computer.' }));
 
     const pct = Math.round(100 * passed / FA.levels.length);
     c.appendChild(h('div', { class: 'card' },

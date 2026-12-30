@@ -196,7 +196,7 @@ table.t th{color:var(--muted);font-weight:600}
 @media (max-width:900px){.layout{grid-template-columns:1fr}.lab,.grid2,.lesson-wrap{grid-template-columns:1fr}.toc{display:none}}
 
 /* Small screens: the side menu becomes a top bar with a Menu button, and wide content stays inside the page */
-.menu-btn{display:none}
+.menu-btn,.small-note{display:none}
 @media (max-width:900px){
   .layout{grid-template-rows:auto minmax(0,1fr);overflow:hidden}
   .sidebar{border-right:none;border-bottom:1px solid var(--line);padding:10px 12px;max-height:100vh}
@@ -204,6 +204,7 @@ table.t th{color:var(--muted);font-weight:600}
   .sidebar .menu-btn{display:inline-flex;margin-left:auto}
   .sidebar:not(.open) .nav,.sidebar:not(.open) .side-stats{display:none}
   .sidebar.open .nav{margin:12px 0}
+  .small-note{display:block}
   .main{overflow-wrap:break-word}
   .opt{overflow-wrap:anywhere}
   .main table.t{display:block;overflow-x:auto}
