@@ -12,5 +12,13 @@
   FA.route('/glossary', m => FA.views.glossary(m), 'glossary');
   FA.route('/references', m => FA.views.references(m), 'references');
   FA.route('/progress', m => FA.views.progress(m), 'progress');
+
+  /* Small screens: the side menu is a top bar, and this button opens it */
+  const side = document.querySelector('.sidebar'), btn = document.getElementById('menu-btn');
+  const setMenu = open => { side.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); };
+  btn.addEventListener('click', () => setMenu(!side.classList.contains('open')));
+  document.getElementById('nav').addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
+  window.addEventListener('hashchange', () => setMenu(false));
+
   FA.start();
 })(window.FA);
